@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kids Math Game: Drag and Drop</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: 'Comic Sans MS', cursive, sans-serif;
+        }
+        
+        body {
+            margin: 0;
+            padding: 20px;
+            background-color: #f0f9ff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+        
+        .container {
+            max-width: 800px;
+            width: 100%;
+            text-align: center;
+        }
+        
+        h1 {
+            color: #ff6b6b;
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 0 #ffd166;
+        }
+        
+        .game-info {
+            background-color: #a0e7e5;
+            padding: 15px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+        
+        .math-problem {
+            font-size: 3rem;
+            margin: 20px 0;
+            color: #4a4a4a;
+            background-color: #ffd166;
+            padding: 20px;
+            border-radius: 15px;
+            display: inline-block;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+        
+        .answers-container {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            margin: 30px 0;
+            flex-wrap: wrap;
+        }
+        
+        .answer-option {
+            width: 100px;
+            height: 100px;
+            background-color: #ff9e7d;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2.5rem;
+            color: white;
+            cursor: grab;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+            transition: transform 0.2s;
+        }
+        
+        .answer-option:hover {
+            transform: scale(1.05);
+        }
+        
+        .answer-option.dragging {
+            opacity: 0.7;
+        }
+        
+        .drop-zone {
+            width: 120px;
+            height: 120px;
+            border: 4px dashed #a0e7e5;
+            border-radius: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+            color: #4a4a4a;
+            margin: 20px auto;
+            transition: all 0.3s;
+        }
+        
+        .drop-zone.active {
+            background-color: #e0f7fa;
+            border-color: #26c6da;
+        }
+        
+        .feedback {
+            font-size: 2rem;
+            margin: 20px 0;
+            min-height: 60px;
+        }
+        
+        .correct {
+            color: #4caf50;
+        }
+        
+        .incorrect {
+            color: #f44336;
+        }
+        
+        .next-btn {
+            background-color: #4ecdc4;
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            font-size: 1.5rem;
+            border-radius: 50px;
+            cursor: pointer;
+            margin-top: 20px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+            transition: all 0.3s;
+        }
+        
+        .next-btn:hover {
+            background-color: #26a69a;
+            transform: translateY(-2px);
+        }
+        
+        .score {
+            font-size: 1.5rem;
+            margin-top: 20px;
+            color: #4a4a4a;
+        }
+        
+        @media (max-width: 600px) {
+            .math-problem {
+                font-size: 2rem;
+            }
+            
+            .answer-option {
+                width: 80px;
+                height: 80px;
+                font-size: 2rem;
+            }
+            
+            .drop-zone {
+                width: 100px;
+                height: 100px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Kids Math Game</h1>
+        
+        <div class="game-info">
+            <p>Drag the correct answer to the box below!</p>
+        </div>
+        
+        <div class="math-problem" id="mathProblem">1 + 2 = ?</div>
+        
+        <div class="answers-container" id="answersContainer">
+            <!-- Answer options will be generated here -->
+        </div>
+        
+        <div class="drop-zone" id="dropZone">Drop answer here</div>
+        
+        <div class="feedback" id="feedback"></div>
+        
+        <button class="next-btn" id="nextBtn">Next Question</button>
+        
+        <div class="score" id="score">Score: 0</div>
+    </div>
+
+    <script>
+        // Game variables
+        let score = 0;
+        let currentProblem = {};
+        
+        // DOM elements
+        const mathProblemElement = document.getElementById('mathProblem');
+        const answersContainer = document.getElementById('answersContainer');
+        const dropZone = document.getElementById('dropZone');
+        const feedbackElement = document.getElementById('feedback');
+        const nextBtn = document.getElementById('nextBtn');
+        const scoreElement = document.getElementById('score');
+        
+        // Initialize the game
+        function initGame() {
+            generateProblem();
+            setupDragAndDrop();
+            updateScore();
+            
+            // Event listener for next button
+            nextBtn.addEventListener('click', generateProblem);
+        }
+        
+        // Generate a new math problem
+        function generateProblem() {
+            // Reset feedback and drop zone
+            feedbackElement.textContent = '';
+            feedbackElement.className = 'feedback';
+            dropZone.textContent = 'Drop answer here';
+            dropZone.style.backgroundColor = '';
+            dropZone.classList.remove('active');
+            
+            // Generate random numbers (between 1 and 10)
+            const num1 = Math.floor(Math.random() * 10) + 1;
+            const num2 = Math.floor(Math.random() * 10) + 1;
+            const correctAnswer = num1 + num2;
+            
+            // Store the current problem
+            currentProblem = {
+                num1,
+                num2,
+                correctAnswer
+            };
+            
+            // Display the problem
+            mathProblemElement.textContent = ` = ? ${num1} + ${num2} `;
+            
+            // Generate answer options
+            generateAnswerOptions(correctAnswer);
+        }
+        
+        // Generate answer options (one correct, two incorrect)
+        function generateAnswerOptions(correctAnswer) {
+            // Clear previous answers
+            answersContainer.innerHTML = '';
+            
+            // Create incorrect answers
+            const answers = [correctAnswer];
+            while (answers.length < 3) {
+                // Generate a random number that's not the correct answer
+                const randomAnswer = Math.floor(Math.random() * 20) + 1;
+                if (!answers.includes(randomAnswer)) {
+                    answers.push(randomAnswer);
+                }
+            }
+            
+            // Shuffle the answers
+            shuffleArray(answers);
+            
+            // Create answer elements
+            answers.forEach(answer => {
+                const answerElement = document.createElement('div');
+                answerElement.className = 'answer-option';
+                answerElement.textContent = answer;
+                answerElement.draggable = true;
+                answerElement.dataset.value = answer;
+                
+                answersContainer.appendChild(answerElement);
+            });
+        }
+        
+        // Set up drag and drop functionality
+        function setupDragAndDrop() {
+            // Drag start event for answer options
+            document.addEventListener('dragstart', function(e) {
+                if (e.target.classList.contains('answer-option')) {
+                    e.target.classList.add('dragging');
+                    e.dataTransfer.setData('text/plain', e.target.dataset.value);
+                }
+            });
+            
+            // Drag end event
+            document.addEventListener('dragend', function(e) {
+                if (e.target.classList.contains('answer-option')) {
+                    e.target.classList.remove('dragging');
+                }
+            });
+            
+            // Drag over event for drop zone
+            dropZone.addEventListener('dragover', function(e) {
+                e.preventDefault();
+                dropZone.classList.add('active');
+            });
+            
+            // Drag leave event for drop zone
+            dropZone.addEventListener('dragleave', function() {
+                dropZone.classList.remove('active');
+            });
+            
+            // Drop event for drop zone
+            dropZone.addEventListener('drop', function(e) {
+                e.preventDefault();
+                dropZone.classList.remove('active');
+                
+                const draggedValue = e.dataTransfer.getData('text/plain');
+                const userAnswer = parseInt(draggedValue);
+                
+                // Check if the answer is correct
+                checkAnswer(userAnswer);
+            });
+        }
+        
+        // Check if the answer is correct
+        function checkAnswer(userAnswer) {
+            // Display the user's answer in the drop zone
+            dropZone.textContent = userAnswer;
+            
+            if (userAnswer === currentProblem.correctAnswer) {
+                // Correct answer
+                feedbackElement.textContent = 'Correct! Well done!';
+                feedbackElement.className = 'feedback correct';
+                dropZone.style.backgroundColor = '#c8e6c9';
+                score++;
+            } else {
+                // Incorrect answer
+                feedbackElement.textContent = `Oops! The correct answer is ${currentProblem.correctAnswer}`;
+                feedbackElement.className = 'feedback incorrect';
+                dropZone.style.backgroundColor = '#ffcdd2';
+            }
+            
+            updateScore();
+        }
+        
+        // Update the score display
+        function updateScore() {
+            scoreElement.textContent = `Score: ${score}`;
+        }
+        
+        // Utility function to shuffle an array
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+        
+        // Start the game when the page loads
+        window.addEventListener('DOMContentLoaded', initGame);
+    </script>
+</body>
+</html>
